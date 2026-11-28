@@ -1,6 +1,12 @@
 {
-  "docs": { "provider": "superhuman | confluence | google-docs | file", "parent_url": "", "parent_uri": "" },
+  "docs": { "provider": "superhuman | confluence | google-docs | file", "parent_url": "", "parent_uri": "", "run_log_page_url": "", "run_log_page_uri": "", "run_log_table": "BI Runs" },
   "git": { "provider": "github | gitlab | bitbucket | other", "host": "", "remote": "origin", "default_branch": "main", "review_cli": "gh | glab | none" },
   "self_adjust": { "mode": "ask | off", "repo": "", "clone_dir": ".claude/.self-adjust" },
-  "databricks": { "profile": "", "host": "", "warehouse_id": "", "catalog": "", "schema": "", "workspace_base_path": "/Workspace/Users/{current_user}/bi-builder", "job_compute": "serverless", "default_target": "dev", "sql_row_limit": 1000, "sql_wait_timeout": "30s" }
+  "databricks": { "profile": "", "host": "", "warehouse_id": "", "catalog": "", "schema": "", "workspace_base_path": "/Workspace/Users/{current_user}/bi-builder", "job_compute": "serverless", "default_target": "dev", "sql_row_limit": 1000, "sql_wait_timeout": "30s" },
+  "cost": {
+    "_note": "ESTIMATES ONLY. Rates are assumptions; fill from your own Anthropic and Databricks pricing pages. null = not priced.",
+    "llm_usd_per_mtok": { "opus": { "input": null, "output": null }, "sonnet": { "input": null, "output": null } },
+    "dbu_per_hour_by_size": { "_note": "Assumed Databricks SQL warehouse DBU per hour; verify against your pricing", "2X-Small": 4, "X-Small": 6, "Small": 12, "Medium": 24, "Large": 40, "X-Large": 80, "2X-Large": 144, "3X-Large": 272, "4X-Large": 528 },
+    "usd_per_dbu": { "serverless": null, "pro": null, "classic": null }
+  }
 }

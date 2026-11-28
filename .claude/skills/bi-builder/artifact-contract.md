@@ -44,9 +44,9 @@ Shared by the orchestrator, `bi-design`, `bi-build` and `bi-qa`. Every role read
   src/<name>.lvdash.json dashboard (only if requested)
   .gitignore            _build/  .databricks/  *.csv  *.parquet
   BUILD_LOG.md          only if the docs provider fell back to files
-  _build/               gitignored: data_profile.md, check_values.json, deploy_state.json
+  _build/               gitignored: data_profile.md, check_values.json, deploy_state.json, run_usage.json, run_log_state.json
 ```
-**Committed source files** (the single list used by the secrets scan, Final Review and Git) are exactly: `README.md`, `manifest.json`, `databricks.yml`, `src/*.py`, `src/*.lvdash.json`, `.gitignore`, and `BUILD_LOG.md` if present. The manifest has no `outputs[]`; this list is the definition. Resolved paths and URLs that contain a user name stay in `_build/deploy_state.json`.
+**Committed source files** (the single list used by the secrets scan, Final Review and Git) are exactly: `README.md`, `manifest.json`, `databricks.yml`, `src/*.py`, `src/*.lvdash.json`, `.gitignore`, and `BUILD_LOG.md` if present (`_build/run_usage.json` and `_build/run_log_state.json` are never committed). The manifest has no `outputs[]`; this list is the definition. Resolved paths and URLs that contain a user name stay in `_build/deploy_state.json`.
 
 ## F. manifest.json schema
 ```json

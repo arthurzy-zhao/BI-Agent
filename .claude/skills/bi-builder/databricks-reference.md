@@ -21,6 +21,7 @@ Verified against Databricks CLI v1.28.0. Roles must re-verify every subcommand a
 | Jobs | `databricks jobs get <job_id>`, `jobs get-run <run_id>`, `jobs get-run-output <run_id>`, `jobs export-run <run_id> --views-to-export CODE` |
 | Bundle | `databricks bundle validate -t <target> --profile <p> --var ... --output json`, `databricks bundle summary -t <target> --profile <p> --var ... --output json` |
 | SQL (guarded only) | `databricks api post /api/2.0/sql/statements --json @<mktemp file> --profile <p>` then `databricks api get /api/2.0/sql/statements/<statement_id> --profile <p>` |
+| Query history | `databricks query-history list --profile <p>` (verify flags with `--help` first) |
 
 `bundle summary` and `bundle validate` need the same `--var warehouse_id=... --var catalog=... --var schema=...` as the deploy.
 
@@ -319,3 +320,35 @@ targets:
 Targets: `<target>` below is config `default_target` (default `dev`) and names the target used wherever this workflow writes `-t <target>`. The default target is the one with `mode: development`. A target in `mode: production` (prod) is never the default and always needs its own explicit confirmation.
 
 Validate with: `cd <output_dir> && databricks bundle validate -t <target> --profile <p> --var warehouse_id=<id> --var catalog=<c> --var schema=<s> --output json`.
+
+## 7. Run log and cost estimate
+Single recipe for `bi-builder` and `bi-demo`. A log problem never changes RESULT, blocks or asks.
+
+**Config.** Page = `docs.run_log_page_uri`, or decode `docs.run_log_page_url` with `url_convert` (scope page). Not set: print "Run log: not configured, skipped" once and continue (never ask). Table name = `docs.run_log_table` (default `BI Runs`). Writes are allowed ONLY to that page's table and new sub-pages under that page.
+
+**Run ID and times.** Run ID = bundle name (demo) or `bi-<name>-<yymmddHHMM>` (full). Times are UTC. Sub-page title: `Run: <ticket key or name> <YYYY-MM-DD HH:MM> UTC`.
+
+**Table columns (all text).** Run ID, Started (UTC), Finished (UTC), Mode (full|demo), Ticket / name, Artifact, Result (RUNNING|PASS|FAIL|ESCALATED), QA (verdict + cycles), Subagent calls, Deploy, Dashboard (link), Run page (link), Tokens in/out/total (est.), DBUs (est.), Est. USD (tokens / DBU / total), Notes.
+
+**Operations (Superhuman).** Tool names are matched by fragment. Before the first table write, call `tool_guide` for tables and follow it. Parameter names below are not verified here; read the tool schemas in the session.
+- create_run_page: `page_create` as a child of the run-log page. Body sections: Summary, Events, Final report, Cost estimate.
+- append_run_row (once, at START): find the table by name on the page with `search` lookups (create it with `table_create` only if absent), `table_columns_read`, `table_rows_read` filtered by Run ID, then insert with `table_rows_manage` only if no row exists. Row Result = RUNNING. Save the row id and page id in `_build/run_log_state.json`.
+- update_run_row (once, at FINISH, including FAIL and ESCALATED): `table_rows_manage` update by the saved row id (or re-find by Run ID). Never insert a second row for the same run. Then `content_modify` to append the final report and cost section to the sub-page.
+
+**Failure.** Connector missing, or a docs call fails (one retry max): write the same content to the fallback file (`<output_dir>/BUILD_LOG.md` full, `bi-output/<bundle>/RUN_LOG.md` demo), report "log not uploaded: <reason>", continue.
+
+**Tokens.** After every subagent call append `{role, model, in, out, total}` from the usage the Agent tool result reports (null if not shown) to `_build/run_usage.json`. Orchestrator's own tokens: "not measured".
+
+**DBUs.** `warehouses get <id>` gives `cluster_size` and type (serverless if `enable_serverless_compute`, else `warehouse_type` lowercased). `query-history list` for this warehouse and the current user over the run window (verify flags with `--help`; filter locally if needed). DBU ~ sum(duration_s/3600 x dbu_per_hour_by_size[size]), assuming 1 cluster. Nothing returned: "not available (query history lag)". No SQL run: "~0".
+
+**Dollars.** Tokens $ = sum(in/1e6 x input_price + out/1e6 x output_price). If the in/out split is unknown, show a range (total x input price to total x output price). DBU $ = DBUs x `usd_per_dbu[type]`. Total = sum, prefixed `~`. Any null rate prints "not priced (set cost.<key>)". Label every figure ESTIMATE and show formulas and inputs on the sub-page. Compute with `python3 -I`.
+
+**Worked example (illustrative numbers, not prices; checked with `python3 -I`).** bi-design opus total 60,000 (split unknown); bi-build sonnet in 150,000 / out 20,000; bi-qa opus total 80,000. Rates (USD per Mtok) opus 15 in / 75 out, sonnet 3 in / 15 out. 95 s of statements on Small serverless (12 DBU/h) at $0.70/DBU.
+- DBU = 95/3600 x 12 = 0.3167; DBU $ = 0.3167 x 0.70 = 0.22
+- Tokens $ low = 60,000x15/1e6 + (0.45 + 0.30) + 80,000x15/1e6 = 0.90 + 0.75 + 1.20 = 2.85
+- Tokens $ high = 60,000x75/1e6 + 0.75 + 80,000x75/1e6 = 4.50 + 0.75 + 6.00 = 11.25
+- Total ~ $3.07 to ~$11.47
+
+**Not counted.** Orchestrator turns (unless measured), prompt-cache discounts, dashboard viewing compute, warehouse idle/auto-stop time, job/notebook compute, notebooks never run, concurrent queries on the same warehouse (may over-count), taxes and discounts.
+
+**Privacy.** Aggregates and links only: no raw rows, no user name or email (write `<me>`), no warehouse id, no statement ids, no auth tokens or credentials. The dashboard URL is a link and may be included; mask workspace paths as `/Users/<me>/...`.

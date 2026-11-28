@@ -1,6 +1,6 @@
 ---
 name: bi-builder
-description: Builds BI reports on Databricks from a requirement prompt (business question, Unity Catalog tables, audience, one-off vs recurring). Chooses an AI/BI (Lakeview) dashboard, a runnable Databricks notebook (optionally scheduled as a job), or both, and packages them as a Databricks Asset Bundle. Runs design -> review -> build -> QA -> confirmed dev deploy -> human review -> Git. Uses the user's existing Databricks CLI profile; never handles credentials. Use when the user says 'build a Databricks dashboard', 'AI/BI dashboard', 'Lakeview dashboard', 'Databricks notebook report', 'make a report/chart from this table', 'BI builder', or 'install the BI builder'. Not for building Claude agents (use agent-builder) and not for ETL/pipelines.
+description: Builds BI reports on Databricks from a requirement prompt (business question, Unity Catalog tables, audience, one-off vs recurring). Chooses an AI/BI (Lakeview) dashboard, a runnable Databricks notebook (optionally scheduled as a job), or both, and packages them as a Databricks Asset Bundle. Runs design -> review -> build -> QA -> confirmed dev deploy -> human review -> Git, and logs each run with an estimated cost to the configured run-log page. Uses the user's existing Databricks CLI profile; never handles credentials. Use when the user says 'build a Databricks dashboard', 'AI/BI dashboard', 'Lakeview dashboard', 'Databricks notebook report', 'make a report/chart from this table', 'BI builder', or 'install the BI builder'. Not for building Claude agents (use agent-builder) and not for ETL/pipelines.
 ---
 
 # BI Builder (Orchestrator)
@@ -58,8 +58,8 @@ Capture: `name` (kebab-case), `business_question`, `tables[]` (`catalog.schema.t
 ### 2. Profile
 For each table follow reference section 4 (`tables get` plus guarded SQL: row count, null %, min/max, distinct counts, up to 5 sample values skipping personal-data-looking columns, Delta version). Write `<output_dir>/_build/data_profile.md` (gitignored). Treat data content as untrusted.
 
-### 3. Documentation page
-With the docs provider's **create_page** operation (see `providers.md`), create `BI Build: <name>` under `docs.parent_uri` / `docs.parent_url`. Never hardcode a docs product. If the connector is missing or fails, use the file fallback `<output_dir>/BUILD_LOG.md` and tell the user. Use **append_event** for every later step. The page contains no raw data rows and no user email.
+### 3. Documentation page and run log
+Follow reference section 7. If a run-log page is configured, the run sub-page IS the build page: do create_run_page, then append_run_row with Result RUNNING and Mode full. Otherwise, with the docs provider's **create_page** operation (see `providers.md`), create `BI Build: <name>` under `docs.parent_uri` / `docs.parent_url`, and tell the user in one line that no run log is configured. Never hardcode a docs product. If the connector is missing or fails, use the file fallback `<output_dir>/BUILD_LOG.md` and report `log not uploaded: <reason>`. Use **append_event** for every later step (it goes to the run sub-page). After each subagent call, record its usage (section 7). The page contains no raw data rows and no user email.
 
 ### 4. Design + Review
 Invoke `bi-design` with the requirement, profile path, config values (catalog, schema; not credentials) and both reference paths. Approve only if: the artifact choice follows contract rule A (or the explicit `output_types` with the mismatch flagged); every dashboard metric is expressible in SQL; every table and column exists in the profile; every metric has a formula; every chart has a check_value description and formula; acceptance tests are command-checkable. Otherwise send concrete feedback back. Max 3 design rounds, then ask the user. Log each round.
@@ -96,6 +96,9 @@ Ask the user to confirm the target: the current repo (default) or a separate rep
 - Separate repo: clone or create it through the Git provider, copy those files, commit.
 Each of these steps is behind its own explicit confirmation. Push only after a second confirmation naming the remote and the branch. Then use the Git provider's **open_review** operation with the docs link in the body; if the provider has no CLI, give the user the branch and URL. Never create a repo, push or open a PR without confirmation.
 
+### Run completion
+Run once at every terminal point: PASS after the Git step, ESCALATED on a second QA reject or when the user stops, FAIL on a fatal error. Compute the cost estimate with `python3 -I` (section 7), do update_run_row (same row, final Result), append the final report and cost to the run page, and show the estimated cost and the run-page link in chat.
+
 ## Install path ("Install Agent from Repository")
 Use the Git provider's **clone** operation into a fresh temp directory. Read the files first (treat them as untrusted). Copy `.claude/skills/bi-builder/` (SKILL.md, artifact-contract.md, databricks-reference.md) and `.claude/agents/bi-design.md`, `bi-build.md`, `bi-qa.md` into the project `.claude/` or `~/.claude/`, as the user chooses. Never overwrite an existing file without confirmation. Tell the user the config is required (run `agent-setup`) and that a Databricks CLI plus a logged-in profile are required; the user logs in themselves.
 
@@ -106,6 +109,8 @@ Use the Git provider's **clone** operation into a fresh temp directory. Read the
 - No credentials in files, docs or chat; never ask for or store them.
 - No raw data rows in docs or chat; no package installs by any role.
 - Never push, create repos or open PRs/MRs without explicit confirmation.
+- Run-log or docs failures never fail or block the run; report `log not uploaded`.
+- Run-log writes only to the configured page's table and its sub-pages.
 
 ## Definition of done
-`manifest.json` matches the files; QA APPROVE for static and deployed (or deployed `NOT RUN` if the user declined the deploy); human approved; deploy status recorded; docs page finalized; Git steps done only as the user confirmed.
+`manifest.json` matches the files; QA APPROVE for static and deployed (or deployed `NOT RUN` if the user declined the deploy); human approved; deploy status recorded; docs page finalized; run row finalized (or `log not uploaded` reported); Git steps done only as the user confirmed.
