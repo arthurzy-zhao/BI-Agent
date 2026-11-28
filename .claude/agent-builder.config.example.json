@@ -1,0 +1,6 @@
+{
+  "docs": { "provider": "superhuman | confluence | google-docs | file", "parent_url": "", "parent_uri": "" },
+  "git": { "provider": "github | gitlab | bitbucket | other", "host": "", "remote": "origin", "default_branch": "main", "review_cli": "gh | glab | none" },
+  "self_adjust": { "mode": "ask | off", "repo": "", "clone_dir": ".claude/.self-adjust" },
+  "databricks": { "profile": "", "host": "", "warehouse_id": "", "catalog": "", "schema": "", "workspace_base_path": "/Workspace/Users/{current_user}/bi-builder", "job_compute": "serverless", "default_target": "dev", "sql_row_limit": 1000, "sql_wait_timeout": "30s" }
+}
